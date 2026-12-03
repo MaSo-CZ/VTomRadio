@@ -266,6 +266,10 @@ void Display::_buildPager() {
 #    endif
 
     if (_vuwidget) { pages[PG_PLAYER]->addWidget(_vuwidget); }
+#    ifdef BUFWARN_SIZE
+    _bufwarn = new BufWarnWidget(&dsp, BUFWARN_LEFT, BUFWARN_TOP, BUFWARN_SIZE);  // (MB) low buffer "!" next to the VU meter
+    if (_bufwarn) { pages[PG_PLAYER]->addWidget(_bufwarn); }
+#    endif
     pages[PG_PLAYER]->addWidget(_clock);
     pages[PG_SCREENSAVER]->addWidget(_clock);
     pages[PG_PLAYER]->addPage(_footer);
@@ -432,7 +436,11 @@ void Display::_swichMode(displayMode_e newmode) {
         _nums->setText(config.store.volume, numtxtFmt);
     }
     if (newmode == NUMBERS) { _showDialog(""); }
+#    ifdef UPD_SCREEN
+    if (newmode == UPDATING) { _updScreen(); } // (MB) update screen with a progress bar
+#    else
     if (newmode == UPDATING) { _showDialog(LANG::const_DlgUpdate); }
+#    endif
     if (newmode == SLEEPING) {
         _showDialog("SLEEPING");
         delay(2000);
@@ -559,6 +567,10 @@ void Display::_drawNextStationNum(uint16_t num) {
 
 void Display::putRequest(displayRequestType_e type, int payload) {
     if (displayQueue == NULL) { return; }
+    if (type == UPDPROGRESS) { // (MB) bypasses the queue: only the latest value matters, and a full queue must not stall the upload
+        _updPctShared = payload;
+        return;
+    }
     switch (type) {
         case DRAWPLAYLIST:
         case NEWTITLE:
@@ -638,6 +650,15 @@ void Display::loop() {
     if (_btwidget) { _btwidget->setConnected(bluetooth.connected()); }
 #    endif
     _pager->loop();
+#    ifdef UPD_SCREEN
+    if (_mode == UPDATING && _updPage) {
+        const int pct = _updPctShared;
+        if (pct >= 0 && pct != _updPctDrawn) {
+            _updPctDrawn = pct;
+            _updProgress(pct);
+        }
+    }
+#    endif
     requestParams_t request;
     if (xQueueReceive(displayQueue, &request, DSP_QUEUE_TICKS)) {
         bool pm_result = true;
@@ -782,6 +803,10 @@ void Display::loop() {
 
                 case INVALIDATETHEMEWIDGETS: invalidateThemeWidgets(); break;
 
+                // (MB) update screen
+                case UPDPROGRESS: _updProgress(request.payload); break;
+                case UPDSTATUS: _updStatus(request.payload); break;
+
                 case BOOTSTRING:
                     if (_bootstring) { _bootstring->setText(config.ssids[request.payload].ssid, LANG::bootstrFmt); }
                     break;
@@ -805,6 +830,7 @@ void Display::loop() {
                 case DSPRSSI:
                     _setRSSI(request.payload);
                     if (_heapbar && config.store.audioinfo) { _heapbar->setValue(player.isRunning() ? player.inBufferFilled() : 0); }
+                    _bufWarning(); // (MB)
                     break;
 
                 case PSTART: _layoutChange(true); break;
@@ -864,6 +890,116 @@ void Display::moveInputSelect(int delta) {
     inputSelectIndex = inputSelect_moveSelection(inputSelect_normalizeSelection(inputSelectIndex), delta);
     putRequest(DRAWINPUTSELECT, inputSelectIndex);
     timekeeper.waitAndReturnPlayer(config.store.stationsListReturnTime);
+}
+
+/* (MB) Update screen: title, what is being uploaded, progress bar, percent and a warning.
+   No footer (volume, station number): the radio does not play during the update. */
+void Display::_updScreen() {
+#    ifdef UPD_SCREEN
+    const uint16_t bg = config.theme.background;
+    if (!_updPage) {
+        _updPage = new Page();
+        _updTitle = new textBoxWidget(updTitleConf, 32, false, config.theme.meta, config.theme.metabg, config.theme.metabg);
+        _updWhat = new textBoxWidget(updWhatConf, 48, false, config.theme.title1, bg, bg);
+        _updBar = new SliderWidget(updBarConf, config.theme.digit, bg, 100, config.theme.ip_border);
+        _updPct = new textBoxWidget(updPctConf, 16, false, config.theme.clock, bg, bg);
+        _updWarn = new textBoxWidget(updWarnConf, 48, false, config.theme.title1, bg, config.theme.vumax);
+        if (_metabackground) { _updPage->addWidget(_metabackground); }
+        _updPage->addWidget(_updTitle);
+        _updPage->addWidget(_updWhat);
+        _updPage->addWidget(_updBar);
+        _updPage->addWidget(_updPct);
+        _updPage->addWidget(_updWarn);
+        _pager->addPage(_updPage);
+    }
+    // texts are set before the page is shown (inactive widgets draw nothing)
+    _updTitle->setText(LANG::const_UpdTitle);
+    _updWhat->setText(_updTarget == UPD_FILESYSTEM ? LANG::const_UpdFilesystem : LANG::const_UpdFirmware);
+    _updPct->setText("0%");
+    _updWarn->setText(LANG::const_UpdWarn);
+    _updBar->setValue(0);
+    _updBar->setColors(config.theme.digit, bg); // resets the bar, so it is drawn from zero
+    _updPctShared = _updPctDrawn = -1;
+    _pager->setPage(_updPage);
+#    endif
+}
+
+void Display::_updProgress(int pct) {
+#    ifdef UPD_SCREEN
+    if (_mode != UPDATING || !_updPage) { return; }
+    pct = constrain(pct, 0, 100);
+    _updBar->setValue(pct);
+    _updPct->setText(pct, "%d%%");
+#    endif
+}
+
+void Display::_updStatus(int status) {
+#    ifdef UPD_SCREEN
+    if (status == UPD_FIRMWARE || status == UPD_FILESYSTEM) {
+        _updTarget = status;
+        // next try after an error: the radio is already in UPDATING mode, so draw the screen again
+        if (_mode == UPDATING && _updPage) { _updScreen(); }
+        return;
+    }
+    if (_mode != UPDATING || !_updPage) { return; }
+    if (status == UPD_DONE) {
+        _updProgress(100);
+        _updWhat->setText(LANG::const_UpdDone);
+    } else {
+        _updWhat->setText(LANG::const_UpdError);
+        _updWarn->setText(LANG::const_UpdRetry);
+    }
+#    endif
+}
+
+// (MB) "!" in a white square when the audio buffer runs low.
+// Thresholds are in SECONDS of audio (from the station bitrate), not in percent of the buffer: the same buffer
+// holds 19 s of a 64k station, but only about 1 s of FLAC. There is also a lower limit in bytes, because the MP3
+// decoder goes silent when there is less than about 18 KB in the buffer.
+//   - "!" turns on when less than BUFWARN_ON_MS of audio is left (or less than BUFWARN_MIN_BYTES),
+//   - it turns off when the buffer is back above BUFWARN_OFF_MS (and above 2 x BUFWARN_MIN_BYTES),
+//   - it works only after the buffer reached the "off" level once after the station started (no blinking at start),
+//   - the state is reset only when the station changes, not when the same station reconnects.
+#    ifndef BUFWARN_ON_MS
+#        define BUFWARN_ON_MS 750
+#    endif
+#    ifndef BUFWARN_OFF_MS
+#        define BUFWARN_OFF_MS 1500
+#    endif
+#    ifndef BUFWARN_MIN_BYTES
+#        define BUFWARN_MIN_BYTES 24000
+#    endif
+void Display::_bufWarning() {
+    if (!_bufwarn) { return; }
+    static bool     armed = false, shown = false;
+    static uint16_t station = 0;
+
+    if (config.lastStation() != station) { // another station: start from scratch
+        station = config.lastStation();
+        armed = shown = false;
+    }
+    if (!player.isRunning()) {
+        // stopped or reconnecting: show nothing, but remember that this station was "armed"
+        _bufwarn->setShown(false);
+        return;
+    }
+    const uint32_t kbps = config.station.bitrate;
+    if (kbps == 0) { // bitrate not known yet: keep the state
+        _bufwarn->setShown(shown);
+        return;
+    }
+    const uint32_t bytesPerSec = kbps * 1000 / 8;
+    const uint32_t filled = player.inBufferFilled();
+    const uint32_t onLevel = max<uint32_t>((uint64_t)bytesPerSec * BUFWARN_ON_MS / 1000, BUFWARN_MIN_BYTES);
+    const uint32_t offLevel = max<uint32_t>((uint64_t)bytesPerSec * BUFWARN_OFF_MS / 1000, 2 * BUFWARN_MIN_BYTES);
+
+    if (filled > offLevel) {
+        armed = true;
+        shown = false;
+    } else if (armed && filled < onLevel) {
+        shown = true;
+    }
+    _bufwarn->setShown(shown);
 }
 
 void Display::_setRSSI(int rssi) {

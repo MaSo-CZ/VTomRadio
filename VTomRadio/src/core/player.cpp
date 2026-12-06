@@ -221,8 +221,10 @@ void Player::loop() {
   }
   playerRequestParams_t requestP;
   if (xQueueReceive(playerQueue, &requestP, isRunning() ? PL_QUEUE_TICKS : PL_QUEUE_TICKS_ST)) {
+    continueConnectBudget(requestP.type == PR_RESTART);
     switch (requestP.type) {
       case PR_STOP: _stop(); break;
+      case PR_RESTART:
       case PR_PLAY:
       {
 #ifdef USE_BLUETOOTH
@@ -375,8 +377,17 @@ void Player::loop() {
       }
       default: break;
     }
+    continueConnectBudget(false);
   }
   Audio::loop();
+
+  if (connectGaveUp()) {  // the audio library gave up reconnecting: stop with a message instead of hanging in "playing"
+    if (_status == PLAYING) {
+      Serial.printf("##ERROR#:\tStation not responding: %.128s\n", config.station.url);
+      setError("Station not responding");
+      _stop(true);
+    }
+  }
 
 #ifdef USE_SD
 if (
@@ -484,9 +495,14 @@ void Player::_play(uint16_t stationId) {
     if (player_on_start_play) player_on_start_play();
     pm.on_start_play();
   } else {
-    Serial.printf("##ERROR#:\tError connecting to %.128s\n", config.station.url);
-    snprintf(config.tmpBuf, sizeof(config.tmpBuf), "Error connecting to %.128s", config.station.url);
-    setError();
+    if (connectGaveUp()) {  // automatic restart, but the station's connection budget is used up
+      Serial.printf("##ERROR#:\tStation not responding: %.128s\n", config.station.url);
+      setError("Station not responding");
+    } else {
+      Serial.printf("##ERROR#:\tError connecting to %.128s\n", config.station.url);
+      snprintf(config.tmpBuf, sizeof(config.tmpBuf), "Error connecting to %.128s", config.station.url);
+      setError();
+    }
     _stop(true);
   }
 }
@@ -644,7 +660,29 @@ void Player::_loadVol() {
 void Player::setVol(uint8_t volume) {
   _volTicks = millis();
   _volTimer = true;
+  _muteVol = 0; // (MB) a normal volume change ends mute
   player.sendCommand({PR_VOL, volume});
+}
+
+// (MB) Muted = MUTE stored the volume and the volume is 0.
+bool Player::isMuted() {
+  return _muteVol > 0 && config.store.volume == 0;
+}
+
+// (MB) IR mute: the first press sets the volume to 0, the second press restores it.
+// The muted 0 is not saved to EEPROM, so after power off the radio starts with the normal volume.
+void Player::toggleMute() {
+  if (_muteVol > 0 && config.store.volume == 0) {
+    setVol(_muteVol); // clears _muteVol
+    return;
+  }
+  if (config.store.volume == 0) return;
+  if (_volTimer) { // save a pending volume change before muting
+    _volTimer = false;
+    config.saveVolume();
+  }
+  _muteVol = config.store.volume;
+  player.sendCommand({PR_VOL, 0});
 }
 
 // A WEB UI a hangszínt -16 - +16 között adja, de az Audio osztály setTone()

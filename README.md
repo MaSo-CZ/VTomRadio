@@ -1,5 +1,7 @@
 # VTom Radio - ESP32-S3 alapú internetes rádió
-<img src="images/fokep.png" alt="Projekt logó" width="800">
+<p align="left">
+  <img src="images/fokep.png" alt="Projekt logo" height="320">
+</p>
 
 ### A program alapja ёRadio v0.9.720 https://github.com/e2002/yoradio   
 Főbb változtatások:
@@ -128,6 +130,16 @@ Bővebben a hangerőgörbe működéséről a következő oldalon olvashatsz: [H
     <img src="images/buymeacoffee.png" width="200">
 </a>  
 
+## v0.3.8   
+- **Időzóna:** az óra/perc eltolás helyett POSIX TZ szabály adja meg az időzónát, így a nyári és téli időszámítás közti váltás automatikus. A webes felületen előre beállított időzónák közül lehet választani, vagy saját szabályt megadni. A régi beállítások automatikusan átkerülnek az új formátumba (konfigurációs verzió: 12). Az RTC mostantól UTC időt tárol, és induláskor ebből áll be a rendszeróra. 
+- **Hangakadás ellen:** nagyobb az I²S DMA-puffer (12 helyett 20 darab). Az audiopuffer valódi mutexet használ prioritásöröklődéssel. Ha minden hangszínszabályzó-sáv 0 dB, a szűrő kimarad. Az eseménysor szálbiztos lett.
+- **Magkiosztás és prioritások:** a hangdekódolás a 0-s, a kijelző és az Arduino főciklus az 1-es magon fut, azonos prioritással. Ettől a FLAC dekódolása nem lassítja a kijelzőt. A Bluetooth-továbbítás feladata külön magon fut a dekódertől.
+- **WebSocket:** ha egy kliens küldési sora megtelik, a szerver lezárja annak kapcsolatát. Javítva lett a bontó üzenet (close frame) feldolgozása is.
+- **Egyéb:** az SD-kártyán az .ogg és .opus fájlok is bekerülnek a lejátszási listába, és javítva lett a kiterjesztés-ellenőrzés. Bluetooth-bemenetnél ugyanaz a cím nem küld újabb webes értesítést. 
+- **IR távirányító:** ismétlési késleltetés a hangerőszabályzó gombokhoz (rövid megnyomás = egy lépés) (by Maciej Bednarski)
+
+## v0.3.7
+- Képernyőkép mentésének lehetősége a webes felületen. 
 ## v0.3.6
 - TLS pufferek a PSRAM-ban kerülnek, ha van lehetőség. https kapcsolat esetén a memóriahatékonyság javul. (by Maciej Bednarski)
 - Audio task stack 6144 a 3500 helyett. Most mivel a TLS pufferek a PSRAM-ban vannak, így van lehetőség a növelésre. (by Maciej Bednarski)
@@ -142,6 +154,7 @@ Némítás közben a lábléc hangerő widgetjében a hangszóró ikon át van h
 - A CLOCK TTS egyes esetekben újraindulást okozott hiba javítása.
 ## v0.3.5   
 - Időjárás átállítása OpenWeatherMap -ről Open-Meteo -ra    
+
 Az OpenWeatherMap regisztrációt és API-kulcsot igényelt. Az Open-Meteo kulcs nélkül, sima HTTP-n elérhető, így a felhasználónak nem kell semmit beállítania a koordinátákon kívül.
 ## v0.3.4
 - Bitrate widget villogás hibájának javítása.

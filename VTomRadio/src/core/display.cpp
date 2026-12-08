@@ -33,11 +33,12 @@ Display display;
 #ifndef CORE_STACK_SIZE
 #    define CORE_STACK_SIZE 1024 * 8 // 4
 #endif
-#ifndef DSP_TASK_PRIORITY
-#    define DSP_TASK_PRIORITY 3 //"task_prioritas"
-#endif
 #ifndef DSP_TASK_CORE_ID
-#    define DSP_TASK_CORE_ID 0
+#    define DSP_TASK_CORE_ID (configNUMBER_OF_CORES > 1 && ARDUINO_RUNNING_CORE == 1 ? 1 : 0)
+#endif
+#ifndef DSP_TASK_PRIORITY
+// Share CPU time with Arduino's priority-1 loopTask, which fills the stream buffer.
+#    define DSP_TASK_PRIORITY (DSP_TASK_CORE_ID == ARDUINO_RUNNING_CORE ? 1 : 3)
 #endif
 #ifndef DSP_TASK_DELAY
 #    define DSP_TASK_DELAY pdMS_TO_TICKS(30) // cap for 50 fps
@@ -627,6 +628,16 @@ void Display::invalidateThemeWidgets() {
     if (_btwidget) { _btwidget->invalidate(); }
 }
 
+void Display::_redrawScreen() {
+#    if LVGL_UI_AVAILABLE
+    if (lvgl_ui::active()) {
+        lvgl_ui::refresh();
+        return;
+    }
+#    endif
+    _pager->redraw();
+}
+
 void Display::loop() {
     static uint32_t lastNetworkInfoSwitchMs = 0;
     static bool networkInfoSwitchStarted = false;
@@ -801,6 +812,7 @@ void Display::loop() {
                     break;
 
                 case INVALIDATETHEMEWIDGETS: invalidateThemeWidgets(); break;
+                case REDRAWSCREEN: _redrawScreen(); break;
 
                 // (MB) update screen
                 case UPDPROGRESS: _updProgress(request.payload); break;

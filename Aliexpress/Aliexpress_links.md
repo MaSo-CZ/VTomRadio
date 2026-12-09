@@ -60,7 +60,7 @@ https://www.aliexpress.com/item/1005003621329893.html
 
 ## Távirányítók / Remote controls
 - Universal Remote Control Replacement For Original Tanix W2 TX3 TX5 TX6 TX6S TX9 TX68 TV BOX Controller Accessories    
-https://www.aliexpress.com/item/1005010439257796.html   
+https://allegro.hu/termek/tx6-pilot-android-tv-box-hoz-tanix-tx5-max-tx3-56858614-c13c-4d90-9dd5-79163a11ebcd   
 
 ## Tápegységek / Power supplies
 - 5 Volt AC-DC Precision Buck Converter AC 220v to DC 5V 2A   
@@ -79,10 +79,6 @@ https://www.aliexpress.com/item/1005008473117765.html
 - 48 x 15 mm-es 4Pcs Speaker Spikes Stand Feets Audio Active Speakers Repair Parts Accessories DIY For Home Theater Sound System
 https://www.aliexpress.com/item/1005006345065523.html
 
-
-## USB Bluetooth Transmiter
-- KN330 3 in 1 Bluetooth 5.0 Transmitter Receiver USB EDR Adapter Dongle 3.5mm AUX RCA for TV PC Headphones Home Stereo Car HIFI  
-https://www.aliexpress.com/item/1005009252961710.html
 
 ## Optocoupler Isolation Relay Module Board (optional)
 - 3.3V 1 Channel Relay Module High And Low Level Trigger Dual Optocoupler Isolation Relay Module Board

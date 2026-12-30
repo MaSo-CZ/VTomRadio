@@ -68,7 +68,8 @@ pio run --target uploadfs
 - Amennyiben mindig a hangerő jelenik meg ellenőrízd a következőket:
    - Az LCD kijelzőn nem szabad bekötni a MISO_13 vezetéket, mert arra nincs szökség!
    - Ha nem használsz touch funkciót, akkor ne definiáld a myoptions.h fájlban, kommenteld ki // jellel!  
-
+- Ha az IR (infrared) beállítása nem működik, [ olvasd el ezt!](PCB/IR/ir_power_filter.md)
+- Ha nagy bitrátájú sztrimek lejátszásakor szakadozást tapasztalsz akkor [olvasd el ezt!](Lib_tools/LIB_TOOLS.md)
 
 ## Nyelvek, teruleti beallitasok:
 
@@ -115,7 +116,7 @@ Bővebben a hangerőgörbe működéséről a következő oldalon olvashatsz: [H
 ## PCB nyomtatott aramkor:
 - A PCB nyomtatott áramkörök a VTom Radio projekthez készültek. Az összeállításhoz szükséges leírásokat, kapcsolási rajzot, alkatrészlistát és a nyomtatott áramkör tervrajzát verziótól függően a PCB mappában találod.  
  [PCB_2026_06_21](PCB/PCB_2026_06_21/readme.md)  
- [PCB_2026_11_07-12_01](PCB/PCB_2026_11_07-12_01/readme.md) (Bluetooth funkcióval!)
+ [PCB_2026_11_07-12_10](PCB/PCB_2026_11_07-12_10/readme.md) (Bluetooth funkcióval!)
 
 ## 3D nyomtatasi tervek
 - IPS 4.0 Inch, SPI, ILI9488 Factory TFT LCD 480*320, 14 Pin Electronic Board  
@@ -130,12 +131,16 @@ Bővebben a hangerőgörbe működéséről a következő oldalon olvashatsz: [H
 ### Ha támogatni szeretnéd a munkámat itt meghívhatsz egy kávéra!!!     
 <a href="https://buymeacoffee.com/vtom">
     <img src="images/buymeacoffee.png" width="200">
-</a>  
+</a>     
+
+## v0.3.13
+- FLAC dekódolás optimalizálása.
 
 ## v0.3.12
 - LOGO font típusa beállítása a Bubblegum Sans-ra.
 - A WEB UI betöltési folyamat optimalizálása.
 - Képernyő felirat javítása a lejátszási listában.
+
 
 ## v0.3.11
 - Display görgetések javítása és optimalizálása.
